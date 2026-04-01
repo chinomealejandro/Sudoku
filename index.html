@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Sudoku Clásico | Juego interactivo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none; /* Evita selección accidental en botones */
+    }
+
+    body {
+      background: linear-gradient(145deg, #2c3e4e 0%, #1a2a36 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Segoe UI', 'Roboto', 'Poppins', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 20px;
+    }
+
+    /* Contenedor principal del juego */
+    .game-container {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(2px);
+      border-radius: 56px;
+      padding: 24px 20px 28px 20px;
+      box-shadow: 0 25px 45px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+    }
+
+    .sudoku-wrapper {
+      background: #fef9e8;
+      border-radius: 32px;
+      padding: 16px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Tablero estilo profesional */
+    .sudoku-table {
+      margin: 0 auto;
+      border-collapse: collapse;
+      background-color: #ffffff;
+      border: 3px solid #2c3e4e;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .sudoku-table td {
+      padding: 0;
+      margin: 0;
+    }
+
+    /* Estilo para cada celda con input */
+    .sudoku-cell {
+      width: 58px;
+      height: 58px;
+      text-align: center;
+      border: 1px solid #b0bec5;
+      transition: all 0.05s linear;
+    }
+
+    /* Bordes gruesos para regiones 3x3 */
+    .sudoku-table tr:nth-child(3) td,
+    .sudoku-table tr:nth-child(6) td {
+      border-bottom: 3px solid #1e2f3a;
+    }
+
+    .sudoku-table td:nth-child(3),
+    .sudoku-table td:nth-child(6) {
+      border-right: 3px solid #1e2f3a;
+    }
+
+    /* Inputs dentro de cada celda */
+    .sudoku-input {
+      width: 100%;
+      height: 100%;
+      text-align: center;
+      font-size: 28px;
+      font-weight: 500;
+      font-family: 'Courier New', 'Fira Mono', monospace;
+      border: none;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      outline: none;
+      color: #1e4660;
+      transition: 0.08s linear;
+      cursor: pointer;
+      caret-color: #ff8c42;
+    }
+
+    .sudoku-input:focus {
+      background-color: #fff2df;
+      box-shadow: inset 0 0 0 2px #ffb347;
+      border-radius: 8px;
+    }
+
+    /* Celdas fijas (pistas iniciales) */
+    .fixed-cell .sudoku-input {
+      background-color: #eef2f5;
+      color: #2c553e;
+      font-weight: 800;
+      text-shadow: 0 0px 0px #cbd5e1;
+    }
+
+    /* Conflicto: número repetido en fila, columna o bloque */
+    .conflict .sudoku-input {
+      background-color: #ffe0e0;
+      color: #c7362b;
+      font-weight: bold;
+      text-shadow: none;
+      box-shadow: inset 0 0 0 1px #ff6b6b;
+      border-radius: 6px;
+    }
+
+    /* Panel de botones */
+    .button-panel {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 28px;
+      margin-bottom: 12px;
+    }
+
+    .btn {
+      background: #f4f7fc;
+      border: none;
+      padding: 10px 24px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      border-radius: 60px;
+      color: #1e3c4a;
+      cursor: pointer;
+      font-family: inherit;
+      transition: 0.2s;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
+      letter-spacing: 0.5px;
+      backdrop-filter: blur(2px);
+    }
+
+    .btn-primary {
+      background: #ffae5a;
+      color: #2d2f36;
+      box-shadow: 0 5px 0 #b4621a;
+      transform: translateY(-2px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #b4621a;
+    }
+
+    .btn-secondary {
+      background: #3f6a7c;
+      color: white;
+      box-shadow: 0 4px 0 #1e3f4b;
+    }
+
+    .btn-secondary:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #1e3f4b;
+    }
+
+    .btn-warning {
+      background: #e0b354;
+      color: #2c2b26;
+      box-shadow: 0 4px 0 #9e6f2c;
+    }
+
+    .btn:hover {
+      filter: brightness(0.96);
+      transform: scale(0.98);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Mensaje de estado */
+    .status-area {
+      text-align: center;
+      margin-top: 20px;
+      background: #f0e7d6;
+      border-radius: 50px;
+      padding: 10px 20px;
+      font-weight: bold;
+      font-size: 1rem;
+      color: #1c4e6e;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+      box-shadow: inset 0 0 4px rgba(0,0,0,0.05), 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    .victory {
+      background: #b5e3b5;
+      color: #1a4d1a;
+      animation: pulse 0.5s ease;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); background: #b5e3b5; }
+      50% { transform: scale(1.01); background: #d4f3d4; }
+    }
+
+    /* responsive */
+    @media (max-width: 620px) {
+      .sudoku-cell {
+        width: 38px;
+        height: 38px;
+      }
+      .sudoku-input {
+        font-size: 20px;
+      }
+      .btn {
+        padding: 6px 18px;
+        font-size: 0.9rem;
+      }
+      .button-panel {
+        gap: 12px;
+      }
+      .status-area {
+        font-size: 0.85rem;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .sudoku-cell {
+        width: 32px;
+        height: 32px;
+      }
+      .sudoku-input {
+        font-size: 18px;
+      }
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.7rem;
+      margin-top: 18px;
+      color: #cfdfe8;
+    }
+  </style>
+</head>
+<body>
+<div>
+  <div class="game-container">
+    <div class="sudoku-wrapper">
+      <table class="sudoku-table" id="sudoku-grid">
+        <tbody id="sudoku-body">
+        <!-- El tablero se genera dinámicamente con JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <div class="button-panel">
+      <button class="btn btn-primary" id="newGameBtn">🎲 Nuevo juego</button>
+      <button class="btn btn-secondary" id="resetBtn">🔄 Reiniciar</button>
+      <button class="btn btn-secondary" id="clearUserBtn">✖️ Borrar mis números</button>
+      <button class="btn btn-warning" id="checkBtn">✅ Verificar solución</button>
+    </div>
+
+    <div class="status-area" id="gameStatus">
+      🧩 Completa el Sudoku | No repitas números
+    </div>
+    <footer>Haz clic en una celda y escribe 1-9 | Las celdas fijas (gris) no se editan</footer>
+  </div>
+</div>
+
+<script>
+  // ---------- DEFINICIÓN DE 3 TABLEROS BASE (Sudokus clásicos válidos) ----------
+  // Cada puzzle: 0 representa celda vacía, números >0 son fijos (pistas)
+  const PUZZLE_1 = [
+    [5, 3, 0, 0, 7, 0, 0, 0, 0],
+    [6, 0, 0, 1, 9, 5, 0, 0, 0],
+    [0, 9, 8, 0, 0, 0, 0, 6, 0],
+    [8, 0, 0, 0, 6, 0, 0, 0, 3],
+    [4, 0, 0, 8, 0, 3, 0, 0, 1],
+    [7, 0, 0, 0, 2, 0, 0, 0, 6],
+    [0, 6, 0, 0, 0, 0, 2, 8, 0],
+    [0, 0, 0, 4, 1, 9, 0, 0, 5],
+    [0, 0, 0, 0, 8, 0, 0, 7, 9]
+  ];
+
+  const PUZZLE_2 = [
+    [0, 0, 4, 0, 5, 0, 0, 0, 0],
+    [9, 0, 0, 7, 3, 4, 6, 0, 0],
+    [0, 0, 3, 0, 2, 1, 0, 4, 9],
+    [0, 3, 5, 0, 9, 0, 4, 8, 0],
+    [6, 0, 0, 5, 0, 2, 0, 0, 7],
+    [0, 7, 2, 0, 4, 0, 9, 3, 0],
+    [3, 5, 0, 2, 7, 0, 8, 0, 0],
+    [0, 0, 7, 4, 8, 9, 0, 0, 3],
+    [0, 0, 0, 0, 1, 0, 7, 0, 0]
+  ];
+
+  const PUZZLE_3 = [
+    [0, 0, 0, 6, 0, 2, 0, 0, 5],
+    [0, 0, 7, 0, 0, 0, 6, 8, 0],
+    [6, 0, 0, 0, 0, 9, 0, 0, 2],
+    [0, 9, 0, 0, 4, 0, 0, 0, 7],
+    [4, 0, 2, 0, 9, 0, 5, 0, 1],
+    [3, 0, 0, 0, 6, 0, 0, 9, 0],
+    [9, 0, 0, 3, 0, 0, 0, 0, 4],
+    [0, 5, 3, 0, 0, 0, 2, 0, 0],
+    [2, 0, 0, 9, 0, 7, 0, 0, 0]
+  ];
+
+  const PUZZLE_LIST = [PUZZLE_1, PUZZLE_2, PUZZLE_3];
+  let currentPuzzleIndex = 0;        // índice del puzzle activo
+  let currentBoard = Array(9).fill().map(() => Array(9).fill(''));   // valores actuales (string o '' vacío)
+  let fixedMask = Array(9).fill().map(() => Array(9).fill(false));    // true = celda fija (no editable)
+
+  // Referencias a los inputs del tablero (matriz 9x9 de elementos DOM)
+  let inputRefs = Array(9).fill().map(() => Array(9).fill(null));
+
+  // Obtener elementos del DOM
+  const tbody = document.getElementById('sudoku-body');
+  const statusDiv = document.getElementById('gameStatus');
+
+  // ---------- FUNCIONES AUXILIARES ----------
+  function copyPuzzleToBoard(puzzle) {
+    const newBoard = Array(9).fill().map(() => Array(9).fill(''));
+    const newFixed = Array(9).fill().map(() => Array(9).fill(false));
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        const val = puzzle[i][j];
+        if (val !== 0 && val !== null && val !== undefined) {
+          newBoard[i][j] = val.toString();
+          newFixed[i][j] = true;
+        } else {
+          newBoard[i][j] = '';
+          newFixed[i][j] = false;
+        }
+      }
+    }
+    return { board: newBoard, fixed: newFixed };
+  }
+
+  // Cargar un puzzle por índice (actualiza estado global y redibuja UI)
+  function loadPuzzleByIndex(index) {
+    const puzzleData = PUZZLE_LIST[index % PUZZLE_LIST.length];
+    const { board, fixed } = copyPuzzleToBoard(puzzleData);
+    currentBoard = board;
+    fixedMask = fixed;
+    syncUIFromCurrentState();
+    updateConflictsAndWin();
+    updateStatusMessage(false);
+  }
+
+  // Sincroniza la interfaz (valores de inputs, readonly, estilos fijos) desde currentBoard/fixedMask
+  function syncUIFromCurrentState() {
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        const input = inputRefs[i][j];
+        if (input) {
+          input.value = currentBoard[i][j] || '';
+          // actualizar readonly según fixedMask
+          if (fixedMask[i][j]) {
+            input.readOnly = true;
+            // clase fixed-cell en el contenedor td (para estilos)
+            const td = input.closest('td');
+            if (td) td.classList.add('fixed-cell');
+          } else {
+            input.readOnly = false;
+            const td = input.closest('td');
+            if (td) td.classList.remove('fixed-cell');
+          }
+        }
+      }
+    }
+  }
+
+  // Detectar conflictos en todo el tablero: devuelve matriz de boolean conflict
+  function computeConflicts() {
+    const conflicts = Array(9).fill().map(() => Array(9).fill(false));
+    // aux: verificar filas, columnas, cajas
+
+    // 1) Filas
+    for (let r = 0; r < 9; r++) {
+      const rowValues = [];
+      for (let c = 0; c < 9; c++) {
+        const val = currentBoard[r][c];
+        if (val !== '') rowValues.push({ val, r, c });
+      }
+      // marcar duplicados en fila
+      for (let i = 0; i < rowValues.length; i++) {
+        for (let j = i + 1; j < rowValues.length; j++) {
+          if (rowValues[i].val === rowValues[j].val) {
+            conflicts[rowValues[i].r][rowValues[i].c] = true;
+            conflicts[rowValues[j].r][rowValues[j].c] = true;
+          }
+        }
+      }
+    }
+
+    // 2) Columnas
+    for (let c = 0; c < 9; c++) {
+      const colValues = [];
+      for (let r = 0; r < 9; r++) {
+        const val = currentBoard[r][c];
+        if (val !== '') colValues.push({ val, r, c });
+      }
+      for (let i = 0; i < colValues.length; i++) {
+        for (let j = i + 1; j < colValues.length; j++) {
+          if (colValues[i].val === colValues[j].val) {
+            conflicts[colValues[i].r][colValues[i].c] = true;
+            conflicts[colValues[j].r][colValues[j].c] = true;
+          }
+        }
+      }
+    }
+
+    // 3) Regiones 3x3
+    for (let box = 0; box < 9; box++) {
+      const startRow = Math.floor(box / 3) * 3;
+      const startCol = (box % 3) * 3;
+      const boxValues = [];
+      for (let dr = 0; dr < 3; dr++) {
+        for (let dc = 0; dc < 3; dc++) {
+          const r = startRow + dr;
+          const c = startCol + dc;
+          const val = currentBoard[r][c];
+          if (val !== '') boxValues.push({ val, r, c });
+        }
+      }
+      for (let i = 0; i < boxValues.length; i++) {
+        for (let j = i + 1; j < boxValues.length; j++) {
+          if (boxValues[i].val === boxValues[j].val) {
+            conflicts[boxValues[i].r][boxValues[i].c] = true;
+            conflicts[boxValues[j].r][boxValues[j].c] = true;
+          }
+        }
+      }
+    }
+    return conflicts;
+  }
+
+  // Aplica las clases de conflicto a cada input según la matriz de conflictos
+  function applyConflictUI() {
+    const conflictMatrix = computeConflicts();
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        const input = inputRefs[i][j];
+        if (input) {
+          const td = input.closest('td');
+          if (conflictMatrix[i][j]) {
+            td.classList.add('conflict');
+          } else {
+            td.classList.remove('conflict');
+          }
+        }
+      }
+    }
+    return conflictMatrix;
+  }
+
+  // Verifica si el juego está completo (sin vacíos y sin conflictos)
+  function isGameComplete() {
+    // sin celdas vacías
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        if (currentBoard[i][j] === '') return false;
+      }
+    }
+    const conflicts = computeConflicts();
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        if (conflicts[i][j]) return false;
+      }
+    }
+    return true;
+  }
+
+  // Mensaje dinámico (victoria o estado normal)
+  function updateStatusMessage(isVictory = null) {
+    if (isVictory === null) {
+      const completed = isGameComplete();
+      if (completed) {
+        statusDiv.innerHTML = '🏆 ¡FELICIDADES! Has completado el Sudoku perfectamente 🎉🏆';
+        statusDiv.classList.add('victory');
+      } else {
+        statusDiv.innerHTML = '🧩 Sigue jugando | Sin errores duplicados | Celdas grises son fijas';
+        statusDiv.classList.remove('victory');
+      }
+    } else {
+      if (isVictory) {
+        statusDiv.innerHTML = '🏆 ¡FELICIDADES! Has completado el Sudoku perfectamente 🎉🏆';
+        statusDiv.classList.add('victory');
+      } else {
+        statusDiv.innerHTML = '🧩 Completa el Sudoku | No repitas números';
+        statusDiv.classList.remove('victory');
+      }
+    }
+  }
+
+  // Función principal: actualiza conflictos, verifica victoria y mensajes
+  function updateConflictsAndWin() {
+    applyConflictUI();
+    const completed = isGameComplete();
+    updateStatusMessage(completed);
+  }
+
+  // Sincronizar un cambio de celda (después de edición manual)
+  function handleCellUpdate(row, col, newValue) {
+    // Si es celda fija no se modifica (por seguridad, aunque el input es readonly)
+    if (fixedMask[row][col]) return;
+
+    // Validar y limpiar: solo 1-9 o vacío
+    let cleanValue = '';
+    if (newValue && newValue.length > 0) {
+      const match = newValue.match(/[1-9]/);
+      if (match) {
+        cleanValue = match[0];
+      } else {
+        cleanValue = '';
+      }
+    } else {
+      cleanValue = '';
+    }
+
+    // actualizar board
+    currentBoard[row][col] = cleanValue;
+    // actualizar el input visual
+    const inputEl = inputRefs[row][col];
+    if (inputEl) inputEl.value = cleanValue;
+
+    // Recalcular conflictos y verificar victoria
+    updateConflictsAndWin();
+  }
+
+  // Reiniciar al estado inicial del puzzle actual (sin perder el puzzle activo)
+  function resetToCurrentPuzzle() {
+    const puzzleData = PUZZLE_LIST[currentPuzzleIndex % PUZZLE_LIST.length];
+    const { board, fixed } = copyPuzzleToBoard(puzzleData);
+    currentBoard = board;
+    fixedMask = fixed;
+    syncUIFromCurrentState();
+    updateConflictsAndWin();
+  }
+
+  // Limpiar todas las celdas NO fijas (borrar números ingresados por el usuario)
+  function clearUserNumbers() {
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        if (!fixedMask[i][j]) {
+          currentBoard[i][j] = '';
+          const input = inputRefs[i][j];
+          if (input) input.value = '';
+        }
+      }
+    }
+    updateConflictsAndWin();
+  }
+
+  // Verificar solución completa: muestra mensaje si está correcto o si faltan cosas/conflictos
+  function verifySolution() {
+    const conflicts = computeConflicts();
+    let hasConflict = false;
+    let hasEmpty = false;
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        if (currentBoard[i][j] === '') hasEmpty = true;
+        if (conflicts[i][j]) hasConflict = true;
+      }
+    }
+    if (!hasEmpty && !hasConflict) {
+      statusDiv.innerHTML = '✅ ¡Perfecto! La solución es correcta. ¡Has ganado! ✅';
+      statusDiv.classList.add('victory');
+    } else if (hasEmpty && !hasConflict) {
+      statusDiv.innerHTML = '⚠️ Aún hay celdas vacías. Sigue completando, sin conflictos de momento. ⚠️';
+      statusDiv.classList.remove('victory');
+    } else if (hasConflict) {
+      statusDiv.innerHTML = '❌ Hay números repetidos en fila, columna o bloque. Corrígelos antes de continuar. ❌';
+      statusDiv.classList.remove('victory');
+    } else {
+      statusDiv.innerHTML = '🔍 Revisa bien: parece incompleto o con errores.';
+      statusDiv.classList.remove('victory');
+    }
+    // además resaltar conflictos ya visibles por el UI
+    applyConflictUI();
+  }
+
+  // Nuevo juego aleatorio (escoge un puzzle diferente al actual si es posible)
+  function newRandomGame() {
+    let newIndex = currentPuzzleIndex;
+    while (PUZZLE_LIST.length > 1 && newIndex === currentPuzzleIndex) {
+      newIndex = Math.floor(Math.random() * PUZZLE_LIST.length);
+    }
+    currentPuzzleIndex = newIndex;
+    loadPuzzleByIndex(currentPuzzleIndex);
+  }
+
+  // ---------- CONSTRUCCIÓN DEL TABLERO Y EVENTOS ----------
+  function buildBoardUI() {
+    tbody.innerHTML = '';
+    inputRefs = Array(9).fill().map(() => Array(9).fill(null));
+
+    for (let i = 0; i < 9; i++) {
+      const tr = document.createElement('tr');
+      for (let j = 0; j < 9; j++) {
+        const td = document.createElement('td');
+        td.className = 'sudoku-cell';
+        // añadir atributos data para depuración
+        td.setAttribute('data-row', i);
+        td.setAttribute('data-col', j);
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.maxLength = 1;
+        input.className = 'sudoku-input';
+        input.setAttribute('aria-label', `Celda fila ${i+1} columna ${j+1}`);
+
+        // almacenar referencia
+        inputRefs[i][j] = input;
+        td.appendChild(input);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+
+    // Vincular eventos de entrada para todas las celdas
+    for (let i = 0; i < 9; i++) {
+      for (let j = 0; j < 9; j++) {
+        const input = inputRefs[i][j];
+        // evento input (cambios manuales)
+        input.addEventListener('input', (function(row, col, inpElement) {
+          return function(e) {
+            // si es fija, no se permite edición (readonly ya previene, pero doble chequeo)
+            if (fixedMask[row][col]) return;
+            let rawValue = e.target.value;
+            // Filtrar cualquier cosa que no sea dígito 1-9
+            let filtered = '';
+            if (rawValue.length > 0) {
+              const digitMatch = rawValue.match(/[1-9]/);
+              if (digitMatch) filtered = digitMatch[0];
+            }
+            // Si el valor filtrado es diferente, lo fijamos
+            if (filtered !== rawValue) {
+              inpElement.value = filtered;
+            }
+            handleCellUpdate(row, col, filtered);
+          };
+        })(i, j, input));
+
+        // Evento adicional: prevenir entrada no numérica (pero input event ya limpia)
+        input.addEventListener('keydown', function(e) {
+          const key = e.key;
+          // Permitir backspace, delete, tab, flechas, home, end
+          if (key === 'Backspace' || key === 'Delete' || key === 'Tab' || key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown' || key === 'Home' || key === 'End') {
+            return;
+          }
+          // Permitir números 1-9
+          if (!/^[1-9]$/.test(key)) {
+            e.preventDefault();
+          }
+        });
+      }
+    }
+  }
+
+  // Inicializar el primer puzzle (índice 0)
+  function initGame() {
+    buildBoardUI();
+    currentPuzzleIndex = 0;
+    loadPuzzleByIndex(currentPuzzleIndex);
+  }
+
+  // Configurar eventos de botones
+  function setupButtons() {
+    document.getElementById('newGameBtn').addEventListener('click', () => {
+      newRandomGame();
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      resetToCurrentPuzzle();
+    });
+    document.getElementById('clearUserBtn').addEventListener('click', () => {
+      clearUserNumbers();
+    });
+    document.getElementById('checkBtn').addEventListener('click', () => {
+      verifySolution();
+    });
+  }
+
+  // Arrancar juego
+  initGame();
+  setupButtons();
+</script>
+</body>
+</html>
